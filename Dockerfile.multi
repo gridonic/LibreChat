@@ -10,7 +10,7 @@ ARG BUILD_BRANCH=
 ARG BUILD_DATE=
 
 # Base for all builds
-FROM docker.io/library/node:24.22.3-alpine3.24@sha256:98e4e60b35fd50143e1838da2957488c25aa3a3efbd48bb679923f77d6d3d873 AS base-min
+FROM docker.io/library/node:24.24.0-alpine3.24@sha256:bd7343f10d3ff6e28c6befa02c34fa4c4f5f88431a072d572edde6bdad9ed0e8 AS base-min
 ARG NPM_CI_TIMEOUT_SECONDS=1500
 ARG NPM_CI_ATTEMPTS=2
 RUN apk upgrade --no-cache
