@@ -319,6 +319,20 @@ projects:
 #         # Deploy to all sync workers before revoking PUBLIC access. Older
 #         # workers, or reverting to true, will restore public access on sync.
 #         sharePublicly: false
+#         # Optional folder audiences, applied by native sync on every run.
+#         # Paths match folders and descendants; rules must not overlap.
+#         # Groups are exact existing local group names in this source's tenant.
+#         # Unmatched folders retain manual sharing. No groups are inferred.
+#         sharingRules:
+#           - paths: [skills/internal, skills/code]
+#             groups: [employees]
+#           - paths: [skills/shared]
+#             groups: [client-a, client-b]
+#         # Sync owns the configured group grants and replaces them when groups
+#         # change, preserving unrelated manual users/groups. PUBLIC is removed
+#         # on matched skills. groups: [] revokes sync-owned grants. Removing a
+#         # rule hands its folders back to manual sharing without revocation.
+#         # Missing/ambiguous groups fail sharing; sync never creates groups.
 #         # Optional. Owns the mirrored skills under the given tenant so they are
 #         # created and shared within that tenant. Required for visibility when
 #         # tenant isolation is enabled. Omit for single-tenant deployments.
@@ -349,6 +363,14 @@ interface:
   # Allow conversation owners to insert user or assistant text without sending a model request.
   # Each conversation opens with playground mode off. Enabled by default; set false to disable.
   # playground: false
+
+  # Optional text triggers for chat pickers. Each must be a distinct ASCII punctuation character.
+  # Omitted actions use the defaults shown here. Quote the characters in YAML.
+  # composerTriggers:
+  #   modelSwitch: '@'
+  #   parallelResponse: '+'
+  #   prompts: '/'
+  #   skills: '$'
   customWelcome: 'Welcome to LibreChat! Enjoy your experience.'
   # Or one message per language, picked by the user's UI language (exact locale, then base
   # language, then 'en', then the first entry):

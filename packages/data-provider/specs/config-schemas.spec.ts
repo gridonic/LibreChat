@@ -13,6 +13,7 @@ import {
   configSchema,
   BASE_ONLY_CONFIG_SECTIONS,
   balanceSchema,
+  resolveComposerTriggers,
   interfaceSchema,
   fileStorageSchema,
   fileStrategiesSchema,
@@ -1582,6 +1583,64 @@ describe('configSchema fileSearchMaxLength', () => {
 });
 
 describe('configSchema skillSync', () => {
+  it.each([
+    { paths: ['skills/internal'], groups: ['employees'] },
+    { paths: ['skills/shared'], groups: [] },
+  ])('accepts configurable audience rules %j', (rule) => {
+    const result = configSchema.safeParse({
+      version: '1.3.13',
+      skillSync: {
+        github: {
+          enabled: true,
+          sources: [
+            {
+              id: 'test',
+              owner: 'example',
+              repo: 'skills',
+              paths: ['skills'],
+              credentialKey: 'test',
+              sharePublicly: false,
+              sharingRules: [rule],
+            },
+          ],
+        },
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(result.data?.skillSync?.github?.sources[0].sharingRules).toEqual([rule]);
+  });
+  it.each([
+    { sharePublicly: true, sharingRules: [{ paths: ['skills'], groups: ['employees'] }] },
+    {
+      sharePublicly: false,
+      sharingRules: [{ paths: ['skills'], groups: ['employees', 'employees'] }],
+    },
+    { sharePublicly: false, sharingRules: [{ paths: ['../private'], groups: ['employees'] }] },
+    { sharePublicly: false, sharingRules: [{ paths: ['skills', 'skills/internal'], groups: [] }] },
+    { sharePublicly: false, sharingRules: [{ paths: ['skills'], groups: [''] }] },
+  ])('rejects invalid audience rules %j', (fields) => {
+    expect(
+      configSchema.safeParse({
+        version: '1.3.13',
+        skillSync: {
+          github: {
+            enabled: true,
+            sources: [
+              {
+                id: 'test',
+                owner: 'example',
+                repo: 'skills',
+                paths: ['skills'],
+                credentialKey: 'test',
+                ...fields,
+              },
+            ],
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it.each([undefined, true, false])('accepts source sharePublicly=%s', (sharePublicly) => {
     const result = configSchema.safeParse({
       version: '1.3.13',
@@ -2022,6 +2081,40 @@ describe('codeHighlightThrottleMs', () => {
     const example = readFileSync(join(__dirname, '../../../librechat.example.yaml'), 'utf8');
     expect(example).toContain(`(default: ${DEFAULT_CODE_HIGHLIGHT_THROTTLE_MS} ms)`);
     expect(example).toContain(`# codeHighlightThrottleMs: ${DEFAULT_CODE_HIGHLIGHT_THROTTLE_MS}\n`);
+  });
+});
+
+describe('composer triggers', () => {
+  const defaults = { modelSwitch: '@', parallelResponse: '+', prompts: '/', skills: '$' };
+
+  it('resolves the stock bindings without an override', () => {
+    expect(resolveComposerTriggers(interfaceSchema.parse({}).composerTriggers)).toEqual(defaults);
+  });
+
+  it('allows the prompt and skill bindings to be swapped independently of the model pickers', () => {
+    const config = interfaceSchema.parse({ composerTriggers: { prompts: '$', skills: '/' } });
+    expect(config.composerTriggers).toEqual({ prompts: '$', skills: '/' });
+    expect(resolveComposerTriggers(config.composerTriggers)).toEqual({
+      ...defaults,
+      prompts: '$',
+      skills: '/',
+    });
+  });
+
+  it.each([
+    { skills: '/' },
+    { modelSwitch: '!', parallelResponse: '!' },
+    { skills: '!!' },
+    { skills: 'a' },
+    { skills: ' ' },
+    { skills: '!\n' },
+    { skill: '/' },
+  ])('rejects invalid or conflicting bindings: %j', (composerTriggers) => {
+    expect(interfaceSchema.safeParse({ composerTriggers }).success).toBe(false);
+  });
+
+  it('falls back to the stock bindings if layered config introduces a conflict', () => {
+    expect(resolveComposerTriggers({ modelSwitch: '!', skills: '!' })).toEqual(defaults);
   });
 });
 
